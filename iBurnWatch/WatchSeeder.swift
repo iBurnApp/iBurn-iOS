@@ -10,7 +10,12 @@ import Foundation
 import PlayaAPI
 import PlayaDB
 import Zip
+// Year rollover: the iBurn-Data product is year-named and the app's `CurrentAPIData`
+// alias (Bundle+iBurn.swift) isn't in this target, so this import and alias are the
+// watch's only data-year literals. Bump both with the rest of Docs/RELEASE_CHECKLIST.md §1c.
 import iBurn2026APIData
+
+typealias CurrentAPIData = iBurn2026APIData
 
 /// Gets PlayaDB populated on the watch (counterpart of the iOS `PlayaDBSeeder` —
 /// the watch has no network update path yet).
@@ -61,7 +66,7 @@ enum WatchSeeder {
 
     static func seedIfNeeded(_ playaDB: PlayaDB) async {
         do {
-            let bundle = iBurn2026APIData.bundle
+            let bundle = CurrentAPIData.bundle
 
             // Seed when the DB is empty OR when the bundled data is newer than what
             // was previously imported (e.g. app update shipping a new year's data,

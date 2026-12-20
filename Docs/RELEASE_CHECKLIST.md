@@ -111,7 +111,9 @@ from `iBurn/YearSettings.plist` (`PlayaYear`). Derived from it, with no edit nee
   `embargoRegionSeen-<YEAR>` (`WatchEmbargo.swift`). A new year re-arms both devices' embargo.
 - the seed resource names `PlayaDB-<YEAR>.zip` (`PlayaDBSeeder.swift`, `WatchSeeder.swift`) and
   `playa-seed`'s default `--year`.
-- the map tile cache folder `Application Support/iBurn/<YEAR>/Map` (`Bundle+iBurn.swift`).
+- the map tile cache folder `Application Support/iBurn/<YEAR>/Map` (`Bundle+iBurn.swift`). This
+  one follows the bundled Map package's year (`CurrentMap.year`), not the plist, so the cache
+  only moves when the new tiles actually ship.
 - the `iBurn (Mock Date)` fallback date: festival Friday, 11 am (`NSDate+iBurn.m`).
 - the audio tour's Now Playing album title (`BRCAudioPlayer.swift`).
 
@@ -175,7 +177,8 @@ The data package products are year-named, so these few edits are still manual:
 
 - [ ] `iBurn/Bundle+iBurn.swift`: three `import iBurn<YEAR>…` lines and the three
       `typealias Current… = iBurn<YEAR>…`. The rest of the app goes through the typealiases.
-- [ ] `iBurnWatch/WatchSeeder.swift`: `import iBurn<YEAR>APIData` and `iBurn<YEAR>APIData.bundle`.
+- [ ] `iBurnWatch/WatchSeeder.swift`: `import iBurn<YEAR>APIData` and its own
+      `typealias CurrentAPIData = iBurn<YEAR>APIData` (the watch target can't see the app's alias).
 - [ ] `iBurn.xcodeproj/project.pbxproj`: the `XCSwiftPackageProductDependency` product names
       (`iBurn<YEAR>APIData` ×2, `Map`, `MediaFiles`). Also the watch's **CityGeo** file references
       to `Submodules/iBurn-Data/data/<YEAR>/geo/*.geojson` (toilets, fence, streets, polygons,

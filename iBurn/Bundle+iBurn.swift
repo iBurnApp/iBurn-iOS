@@ -11,7 +11,8 @@ import UIKit
 // Year rollover: the iBurn-Data products are year-named, so these three imports and the
 // three typealiases below are the only lines in the app that name a data year. Everything
 // else goes through `CurrentAPIData` / `CurrentMap` / `CurrentMediaFiles`, and the year
-// itself comes from `YearSettings.plist` (see Docs/RELEASE_CHECKLIST.md).
+// itself comes from `YearSettings.plist` (see Docs/RELEASE_CHECKLIST.md §1c). The watch
+// can't see these aliases: `iBurnWatch/WatchSeeder.swift` has its own import + alias.
 import iBurn2026APIData
 import iBurn2026Map
 import iBurn2026MediaFiles
@@ -66,9 +67,11 @@ extension Bundle {
     
     // MARK: - Map Cache Management
     
-    /// Get the map cache directory for the current year
+    /// Get the map cache directory for the bundled tiles' year. Keyed by the Map
+    /// package's year (not `YearSettings`) so bumping the plist before new tiles land
+    /// can't file last year's tiles under next year's folder.
     static var brc_mapCacheDirectory: URL {
-        let year = YearSettings.playaYear
+        let year = CurrentMap.year
         let appSupportURL = FileManager.default.urls(for: .applicationSupportDirectory, 
                                                      in: .userDomainMask).first!
         return appSupportURL

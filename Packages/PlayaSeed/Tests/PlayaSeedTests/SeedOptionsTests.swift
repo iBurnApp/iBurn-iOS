@@ -117,4 +117,20 @@ final class SeedOptionsTests: XCTestCase {
         XCTAssertThrowsError(try SeedOptions.parse(["--year", "not-a-year"]))
         XCTAssertThrowsError(try SeedOptions.parse(["--year", "1999"]))
     }
+
+    func testImplausiblePlistYearIsRejectedLikeTheFlag() throws {
+        for bad in ["27", "1999", "3000", "twenty"] {
+            let rootURL = FileManager.default.temporaryDirectory
+                .appendingPathComponent("iburn-bad-year-\(UUID().uuidString)")
+            try writeYearSettings(["PlayaYear": bad], under: rootURL)
+            addTeardownBlock { try? FileManager.default.removeItem(at: rootURL) }
+
+            XCTAssertThrowsError(try SeedOptions.parse(["--repo-root", rootURL.path]), bad) { error in
+                XCTAssertEqual(error.localizedDescription, "Invalid year: \(bad)")
+            }
+            XCTAssertNil(SeedOptions.yearSettingsYear(repositoryRoot: rootURL), bad)
+            // An explicit, valid --year still wins over a bad plist.
+            XCTAssertEqual(try SeedOptions.parse(["--repo-root", rootURL.path, "--year", "2027"])?.year, 2027)
+        }
+    }
 }

@@ -116,3 +116,19 @@ The year itself is **not** changed; 2027 data doesn't exist yet.
 - The worktree also lacked the gitignored `BRCSecrets.m`, `InfoPlistSecrets.h` and
   `GoogleService-Info.plist`. They were copied from the main checkout; they stay gitignored and
   uncommitted.
+
+## PR #262 review follow-up (2026-12-19)
+Review nits on iBurnApp/iBurn-iOS#262, fixed in a second commit on `year-rollover-2027`:
+1. `Packages/PlayaSeed/Sources/playa-seed/SeedOptions.swift`: the plist default year now goes
+   through the same `validatedYear(_:)` (2001–2999, "Invalid year: …") as `--year`. A bad plist
+   year throws instead of building e.g. `PlayaDB-27.zip`; an explicit valid `--year` still wins.
+   New test `testImplausiblePlistYearIsRejectedLikeTheFlag`.
+2. `iBurnWatch/WatchSeeder.swift`: the watch can't see the app's `CurrentAPIData`
+   (Bundle+iBurn.swift is app-only), so WatchSeeder declares its own
+   `typealias CurrentAPIData = iBurn2026APIData` next to the import; `seedIfNeeded` uses the alias.
+   Checklist §1c and the Bundle+iBurn.swift header comment name it as a hand edit.
+3. `iBurn/Bundle+iBurn.swift`: `brc_mapCacheDirectory` is keyed by `CurrentMap.year` again, not
+   `YearSettings.playaYear`, so bumping the plist before new tiles land can't cache 2026 tiles in
+   the 2027 folder. Checklist §1 intro notes the exception.
+4. `.claude/skills/drive-app/references/flows.md` still names the old watch keys; the sandbox
+   blocks writes under `.claude/skills`, so the replacement text was handed back for a manual edit.
