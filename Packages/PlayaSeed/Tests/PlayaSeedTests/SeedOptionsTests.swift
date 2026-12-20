@@ -3,7 +3,24 @@ import XCTest
 
 final class SeedOptionsTests: XCTestCase {
 
-    private let root = "/tmp/iburn-fixture"
+    /// A fake checkout holding only `iBurn/YearSettings.plist`. Its year is deliberately
+    /// not a real season, to prove the default comes from the plist and not a literal.
+    private var root = ""
+
+    override func setUpWithError() throws {
+        let rootURL = FileManager.default.temporaryDirectory
+            .appendingPathComponent("iburn-fixture-\(UUID().uuidString)")
+            .standardizedFileURL
+        try writeYearSettings(["PlayaYear": "2031"], under: rootURL)
+        addTeardownBlock { try? FileManager.default.removeItem(at: rootURL) }
+        root = rootURL.path
+    }
+
+    private func writeYearSettings(_ settings: [String: Any], under rootURL: URL) throws {
+        let url = SeedOptions.yearSettingsURL(repositoryRoot: rootURL)
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try PropertyListSerialization.data(fromPropertyList: settings, format: .xml, options: 0).write(to: url)
+    }
 
     private func parse(_ arguments: [String]) throws -> SeedOptions {
         try XCTUnwrap(try SeedOptions.parse(["--repo-root", root] + arguments))
@@ -12,15 +29,15 @@ final class SeedOptionsTests: XCTestCase {
     func testDefaultsDeriveEveryPathFromTheRepositoryRoot() throws {
         let options = try parse([])
 
-        XCTAssertEqual(options.year, 2026)
-        XCTAssertEqual(options.dataRoot.path, "\(root)/Submodules/iBurn-Data/data/2026")
-        XCTAssertEqual(options.apiDataDirectory.path, "\(root)/Submodules/iBurn-Data/data/2026/APIData/APIData.bundle")
-        XCTAssertEqual(options.mediaDirectory.path, "\(root)/Submodules/iBurn-Data/data/2026/MediaFiles/MediaFiles.bundle")
+        XCTAssertEqual(options.year, 2031)
+        XCTAssertEqual(options.dataRoot.path, "\(root)/Submodules/iBurn-Data/data/2031")
+        XCTAssertEqual(options.apiDataDirectory.path, "\(root)/Submodules/iBurn-Data/data/2031/APIData/APIData.bundle")
+        XCTAssertEqual(options.mediaDirectory.path, "\(root)/Submodules/iBurn-Data/data/2031/MediaFiles/MediaFiles.bundle")
         // One seed per app target — the phone and the watch each restore from their
         // own bundle.
         XCTAssertEqual(options.outputs.map(\.path), [
-            "\(root)/iBurn/PlayaDB-2026.zip",
-            "\(root)/iBurnWatch/PlayaDB-2026.zip",
+            "\(root)/iBurn/PlayaDB-2031.zip",
+            "\(root)/iBurnWatch/PlayaDB-2031.zip",
         ])
         XCTAssertFalse(options.fetchMedia)
         XCTAssertFalse(options.skipColors)
@@ -74,6 +91,26 @@ final class SeedOptionsTests: XCTestCase {
     func testFlagMissingItsValueIsRejected() {
         XCTAssertThrowsError(try SeedOptions.parse(["--year"]))
         XCTAssertThrowsError(try SeedOptions.parse(["--output"]))
+    }
+
+    func testMissingYearSettingsWithoutAYearFlagIsRejected() throws {
+        let empty = FileManager.default.temporaryDirectory
+            .appendingPathComponent("iburn-empty-\(UUID().uuidString)").path
+        XCTAssertThrowsError(try SeedOptions.parse(["--repo-root", empty]))
+        // An explicit --year doesn't need the plist.
+        XCTAssertEqual(try SeedOptions.parse(["--repo-root", empty, "--year", "2027"])?.year, 2027)
+    }
+
+    /// The real checkout's plist parses, so a bare `playa-seed` run builds the app's year.
+    func testRepositoryYearSettingsProvidesTheDefaultYear() throws {
+        let repositoryRoot = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent() // PlayaSeedTests
+            .deletingLastPathComponent() // Tests
+            .deletingLastPathComponent() // PlayaSeed
+            .deletingLastPathComponent() // Packages
+            .deletingLastPathComponent() // repository root
+        let year = try XCTUnwrap(SeedOptions.yearSettingsYear(repositoryRoot: repositoryRoot))
+        XCTAssertEqual(try SeedOptions.parse(["--repo-root", repositoryRoot.path])?.year, year)
     }
 
     func testImplausibleYearIsRejected() {

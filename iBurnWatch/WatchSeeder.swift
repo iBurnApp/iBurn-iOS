@@ -38,7 +38,9 @@ enum WatchSeeder {
         bundle: Bundle = .main
     ) {
         let zipURL = seedZipURL
-            ?? bundle.url(forResource: "PlayaDB-\(iBurn2026APIData.year)", withExtension: "zip")
+            ?? PlayaYear.load(in: bundle).flatMap {
+                bundle.url(forResource: "PlayaDB-\($0)", withExtension: "zip")
+            }
 
         let outcome = PlayaDBSeedRestore.restoreIfNeeded(
             documentsURL: documentsURL,

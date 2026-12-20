@@ -6,7 +6,7 @@ gotcha, and re-use it every season.
 
 Companion runbooks (read these for the *how*; this file is the *what*):
 
-- `Docs/2026-07-03-2026-year-update-plan.md` — annual rollover master runbook
+- `Docs/2026-07-03-2026-year-update-plan.md`: annual rollover master runbook (section 1 below is the checklist form)
 - `Docs/2026-07-18-api-data-refresh.md` — API fetch + seed regeneration
 - `Docs/2026-08-06-placement-data-embargo-and-passcode.md` — embargo tiers + unlock passcode
 - `Submodules/iBurn-Data/CLAUDE.md` and `scripts/BlackRockCityPlanner/CLAUDE.md` — data pipelines
@@ -96,41 +96,169 @@ publish — those assumed an in-app OTA data-update feature, which does not exis
 
 ---
 
-## 1. Annual Year Rollover
+## 1. Year Rollover Checklist
 
-Do this in June/July. Everything below is year-stamped and silently wrong if missed.
+Do the structural pass in June/July, once BMorg has announced the dates and published the city
+plan. Then refresh data through August (sections 2–3). Everything here is year-stamped and goes
+silently wrong if you miss it. The canonical walk-through of a real rollover is
+`Docs/2026-07-03-2026-year-update-plan.md` (2025 → 2026). Read it alongside this list.
 
-- [ ] `iBurn/YearSettings.plist` — `PlayaYear`, `EventStart`, `EventEnd`, `CampLocationUnlock`.
-      *Why:* drives event windows, gate countdown, and every embargo unlock date. `EventStart`/
-      `EventEnd` use the midnight-PDT-as-UTC convention (`07:00:00Z`).
-- [ ] `YearSettings.plist` — `ManCenterLatitude` / `ManCenterLongitude`.
-      *Why:* the Man moves most years; map centering, distance sorting, and the geocoder origin all
-      depend on it.
-- [ ] `CampLocationUnlock` present. *Why:* a missing key falls back to `EventStart`, which is
-      *stricter*, so camps stay locked past the date the API ToS allows — a silent regression.
-- [ ] Rename data packages `iBurn<YEAR>APIData` / `Map` / `MediaFiles` — `Bundle+iBurn.swift`,
-      `project.pbxproj` package product deps, `Packages/PlayaAPI/Package.swift`,
-      `Packages/PlayaDB/Package.swift`, and the iBurn-Data root `Package.swift`.
-- [ ] `iBurn/BRCDatabaseManager.m` — `iBurn-<YEAR>.sqlite` + folder name.
-      *Why:* forces a clean rebuild so last year's rows can't linger.
-- [ ] `iBurn/NSUserDefaults+iBurn.m` — `kBRCEntered<YEAR>EmbargoPasscodeKey` **and**
-      `kBRCEntered<YEAR>BurningManRegionKey`.
-      *Why:* re-arms the embargo so last year's unlock — passcode or playa visit — doesn't
-      carry over.
-- [ ] `iBurn/BRCArtObject.m` — default year.
-- [ ] `iBurn/NSDate+iBurn.m` — mock-date fallback (used by the `iBurn (Mock Date)` scheme).
-- [ ] **Hardcoded year paths (both, every year):**
-      - [ ] `PlayaGeocoder/PlayaGeocoder.xcodeproj/project.pbxproj` — the `bundle.js` file
-            reference embeds `Submodules/iBurn-Data/data/<YEAR>/geocoder/bundle.js`.
-      - [ ] `Submodules/iBurn-Data/scripts/BlackRockCityPlanner/src/geocoder/index.js` — hardcodes
-            the layout path for the year.
-      *Why:* neither fails to build. The app just reverse-geocodes to **last year's street names**,
-      which is easy to miss until someone reads a wrong address on playa.
-- [ ] Re-date test fixtures into the new event window.
-      *Why:* `BRCRecurringEventObject.eventObjects()` drops occurrences outside
-      `eventStart…eventEnd`, so prior-year fixtures import **zero events** with no error.
-      Touches `iBurnTests/Fixtures/*/event.json`, `BRCDataSorterTests`, `MockServices`.
-- [ ] Grep for stragglers: `rg -n "20(2[0-9])" --glob '!Submodules' iBurn iBurnWatch Packages`.
+**Single source of truth.** Since 2026-12-19 the app, the watch and `playa-seed` all read the year
+from `iBurn/YearSettings.plist` (`PlayaYear`). Derived from it, with no edit needed:
+
+- the embargo latch keys `kBRCEntered<YEAR>EmbargoPasscodeKey` / `…BurningManRegionKey`
+  (`NSUserDefaults+iBurn.m`) and the watch's `embargoUnlockedFromPhone-<YEAR>` /
+  `embargoRegionSeen-<YEAR>` (`WatchEmbargo.swift`). A new year re-arms both devices' embargo.
+- the seed resource names `PlayaDB-<YEAR>.zip` (`PlayaDBSeeder.swift`, `WatchSeeder.swift`) and
+  `playa-seed`'s default `--year`.
+- the map tile cache folder `Application Support/iBurn/<YEAR>/Map` (`Bundle+iBurn.swift`).
+- the `iBurn (Mock Date)` fallback date: festival Friday, 11 am (`NSDate+iBurn.m`).
+- the audio tour's Now Playing album title (`BRCAudioPlayer.swift`).
+
+`YearRolloverTests` (iBurnTests) and `PlayaYearTests` (PlayaDB) fail when the plist year and the
+bundled iBurn-Data package year disagree, or when the festival dates aren't in that year.
+
+### 1a. Dates and embargo — `iBurn/YearSettings.plist`
+
+- [ ] `PlayaYear` → the new year (a string).
+- [ ] `EventStart` / `EventEnd` → gate opening and the last day (Exodus). Use the
+      midnight-PDT-as-UTC convention, `YYYY-MM-DDT07:00:00Z`. *Why:* these drive the event list's
+      day range, the gate countdown, `isEventOver`, and the **art** embargo (art unlocks at
+      `EventStart` plus a playa GPS fix, or the passcode).
+- [ ] `CampLocationUnlock` → 12:01 am PDT on the Sunday a week before gates
+      (`YYYY-MM-DDT07:01:00Z`). *Why:* this is the camp-tier embargo date in the API ToS. A
+      missing key falls back to `EventStart`, which is stricter, so camps would stay locked past
+      the date the ToS allows. That regression makes no noise.
+- [ ] `ManCenterLatitude` / `ManCenterLongitude` → from the year's measurements PDF / GIS.
+      *Why:* map centring, distance sorting, the Burning Man region circle (art embargo) and the
+      geocoder origin all hang off it. Also update the watch simulator's
+      `iBurnWatch/BlackRockCity.gpx`.
+- [ ] Re-check the embargo policy with BMorg (tiers, dates). Get the **new year's unlock passcode
+      hash** into gitignored `iBurn/BRCSecrets.m`. Never put the passcode or its hash in this
+      repo's Docs or commits.
+- [ ] Website embargo dates: `iburnapp.github.io/assets/js/embargo.js` (the per-year `camp` / `art`
+      entries and `DEFAULT_YEAR`) must match the plist.
+
+### 1b. iBurn-Data `data/<YEAR>/` layout (submodule)
+
+Start by copying `data/<PREV>/` to `data/<YEAR>/`, then replace contents (see Workstream A of the
+2026 runbook). The year folder must end up with:
+
+```
+data/<YEAR>/
+  APIData/   iBurn<YEAR>APIData.swift     APIData.bundle/{art,camp,event,mv,update,dates_info,points,credits}.json
+  Map/       iBurn<YEAR>Map.swift         Map.bundle/{map.mbtiles,styles/iburn-{light,dark}.json,glyphs,sprites,camp_labels.geojson,camp_outlines.geojson}
+  MediaFiles/iBurn<YEAR>MediaFiles.swift  MediaFiles.bundle/   (thumbnails + audio tour, keyed by uid)
+  geo/       streets, polygons, outline, fence, dmz, toilets, points, airport_road .geojson
+  geocoder/  bundle.js, geocoder-data.json, config.json, hardcoded_locations.js
+  layouts/   layout.json, poi.json, toilet.json
+  placement/ BMorg placement drop + README (arrives ~a week before gates)
+  org-datasets/ the year's city-plan / measurements PDFs and notes
+```
+
+- [ ] Delete stray build artifacts copied from last year (old seed zips, `.DS_Store`).
+- [ ] In each `iBurn<YEAR>*.swift`, rename the file and the enum and set `public static let year`.
+      `YearRolloverTests` checks these three `year`s against the plist.
+- [ ] Root `Package.swift`: products, targets and test targets `iBurn<PREV>*` → `iBurn<YEAR>*`,
+      `path:` → `data/<YEAR>/…`. Also rename `Tests/iBurn<YEAR>*Tests`.
+- [ ] Clear last year's placement: `camp_labels.geojson` / `camp_outlines.geojson` become **empty
+      FeatureCollections** until the new placement drop. *Why:* they're last year's real
+      addresses.
+- [ ] Map styles: `asset://iBurnData_iBurn<YEAR>Map.bundle/…` in **both** light and dark JSON
+      (glyphs and camp geojson sources). *Why:* a stale bundle name loads nothing and doesn't fail
+      the build.
+- [ ] Commit in the submodule.
+
+### 1c. App repo — the remaining literal year references
+
+The data package products are year-named, so these few edits are still manual:
+
+- [ ] `iBurn/Bundle+iBurn.swift`: three `import iBurn<YEAR>…` lines and the three
+      `typealias Current… = iBurn<YEAR>…`. The rest of the app goes through the typealiases.
+- [ ] `iBurnWatch/WatchSeeder.swift`: `import iBurn<YEAR>APIData` and `iBurn<YEAR>APIData.bundle`.
+- [ ] `iBurn.xcodeproj/project.pbxproj`: the `XCSwiftPackageProductDependency` product names
+      (`iBurn<YEAR>APIData` ×2, `Map`, `MediaFiles`). Also the watch's **CityGeo** file references
+      to `Submodules/iBurn-Data/data/<YEAR>/geo/*.geojson` (toilets, fence, streets, polygons,
+      points). *Why:* a stale path keeps building and quietly ships last year's city geometry to
+      the watch. Easiest: `sed` the pbxproj, then reopen in Xcode.
+- [ ] `Packages/PlayaAPI/Package.swift` and `Packages/PlayaDB/Package.swift`: the test-target
+      dependency `iBurn<YEAR>APIData`. Then the test imports
+      (`BundleDataIntegrationTests`, `PlayaDBRealDataTests`, `PlayaYearTests`), and the record-count
+      assertions in `PlayaDBRealDataTests`.
+- [ ] Geocoder, both paths, every year:
+      - [ ] `PlayaGeocoder/PlayaGeocoder.xcodeproj/project.pbxproj`: the `bundle.js` reference
+            `Submodules/iBurn-Data/data/<YEAR>/geocoder/bundle.js`.
+      - [ ] BlackRockCityPlanner `src/orggeocoder/index.js`:
+            `require('../../../../data/<YEAR>/geocoder/geocoder-data.json')`. Also the legacy
+            `src/geocoder/index.js` (`data/<YEAR>/layouts/layout.json`) if it's still used.
+      *Why:* neither fails the build. The app just reverse-geocodes to **last year's street names**.
+- [ ] Re-date test fixtures into the new event window (`iBurnTests/Fixtures/*/event.json`,
+      `MockServices`, `PlayaAPITestHelpers/MockAPIData.swift`). *Why:* occurrences outside
+      `EventStart…EventEnd` are dropped, so last year's fixtures import **zero events** and raise
+      no error.
+- [ ] Bump the submodule pointer and `Package.resolved` once the submodule commit exists.
+- [ ] Sweep for stragglers:
+      `rg -n '20[0-9]{2}' iBurn iBurnWatch Packages/*/Sources PlayaGeocoder -g '!*Tests*'`.
+      Expect only comments, dated policy notes, and preview/mock fixtures.
+
+### 1d. Data pipeline (BlackRockCityPlanner, in the submodule)
+
+Commands live in `Submodules/iBurn-Data/CLAUDE.md`. In order:
+
+- [ ] Hand-edit `layouts/layout.json` from the city plan: Man centre, `fence_distance`, cStreet
+      names and radii, plazas, tStreets. Carry `poi.json` / `toilet.json` over, then correct them.
+- [ ] `node src/cli/generate_all.js -d ../../data/<YEAR>` → `geo/*.geojson`. Spot-check street
+      names and the Man position.
+- [ ] Geocoder: `build_geocoder_data.js --year <YEAR>` then
+      `browserify src/orggeocoder/index.js -o ../../data/<YEAR>/geocoder/bundle.js`. Rebuild after
+      **any** layout change. Smoke-test a radial-and-annular intersection, a plaza, and a
+      distance-based address. Check `hardcoded_locations.js` for last year's entries.
+- [ ] API fetch: `fetch_and_geocode.js --year <YEAR> --layout … --output …/APIData.bundle`
+      (needs `BMORG_API_KEY`). Early-season pulls have all-`null` locations; re-run through August.
+      Sections 2–3 cover freshness and the seeds.
+- [ ] Map tiles: `tippecanoe` from the official `innovate-GIS-data/<YEAR>` GeoJSON once BMorg
+      publishes it. Until then use the generated-geo fallback (`-t "$TMPDIR"` under the agent
+      sandbox). The `points` layer needs an uppercase `NAME` for POI sprites.
+- [ ] Placement (around a week before gates): vendor the drop into `data/<YEAR>/placement/`, then
+      run `scripts/apply_placement.js` → `Map.bundle/camp_{labels,outlines}.geojson`.
+- [ ] Media: `swift run --package-path Packages/PlayaSeed playa-seed --fetch-media` downloads
+      missing thumbnails into `MediaFiles.bundle`. Commit them in the submodule.
+- [ ] Android uses the same geocoder bundle and copies it by hand, so tell whoever owns Android.
+
+### 1e. Seeds
+
+- [ ] `swift run --package-path Packages/PlayaSeed playa-seed --fetch-media`, with no `--year`:
+      it reads `PlayaYear` from the plist and writes `iBurn/PlayaDB-<YEAR>.zip` and
+      `iBurnWatch/PlayaDB-<YEAR>.zip`. Delete last year's zips. They're gitignored but would
+      still sit in the folder-synced targets' bundles.
+- [ ] Know what happens on upgrade: an install that already has last year's `PlayaDB.sqlite`
+      skips the seed restore (`skippedDatabaseExists`). It then re-imports the bundled JSON on
+      first launch, because `update.json` is newer. That works but is slow, and favourites keyed
+      by last year's uids no longer match anything.
+
+### 1f. Website — `/Users/chrisbal/Documents/Code/iburnapp.github.io`
+
+- [ ] `_includes/intro_header.html`: the "iBurn <YEAR>" headline and the "we'll be back" line.
+- [ ] `index.html`: `new MapViewer('intro-map-container', '<YEAR>')`, and add `data/<YEAR>/map/`
+      (styles + tiles for the web map).
+- [ ] `assets/js/deeplink-handler.js`: `CURRENT_PLAYA_YEAR`. *Why:* share links that omit `?year=`
+      resolve against it.
+- [ ] `assets/js/embargo.js`: add the year's `camp` / `art` dates and bump `DEFAULT_YEAR` (see 1a).
+
+### 1g. App Store, TestFlight and versioning
+
+- [ ] `MARKETING_VERSION` → `<YEAR>.0` on all four build configs (iBurn + iBurnWatch, Debug +
+      Release). Reset `CURRENT_PROJECT_VERSION` only if ASC allows it. Keep phone and watch
+      identical either way (section 6).
+- [ ] **App name in App Store Connect** (the name TestFlight shows). *Why:* issue #182, "Your beta
+      is titled 2024…it's 2025". Apple only applies a display-name change when a new version
+      passes review, so the beta keeps last year's title until the first new-year release ships.
+      Rename it with the **first** submission of the season, not the last. Better still, drop the
+      year from the ASC name, as testers suggested in #182.
+- [ ] `fastlane/metadata/en-US/release_notes.txt` ("Welcome to iBurn <YEAR>…"),
+      `description.txt` and `keywords.txt`: rewrite for the year.
+- [ ] Screenshots retaken for the new map and data, without embargoed placement (section 9).
+- [ ] App Review notes still explain the embargo dates for the new year.
 
 ## 2. Data Freshness
 
@@ -170,10 +298,10 @@ PlayaDB copies.
 
 - [ ] `iBurn/PlayaDB-<YEAR>.zip` regenerated *after* the final data commit.
 - [ ] `iBurnWatch/PlayaDB-<YEAR>.zip` regenerated (phone and watch restore from their own bundle).
-- [ ] Legacy `iBurn/iBurn-<YEAR>.zip` (Yap seed) regenerated — **`playa-seed` does NOT write this
-      one.** It is a separate hand harvest (Part C of `Docs/2026-07-18-api-data-refresh.md`), so
-      **every** data refresh needs BOTH seed families regenerated: the two PlayaDB zips *and* the
-      Yap zip. Missed on the Aug 22 and Aug 27 refreshes (see below).
+- ~~Legacy `iBurn/iBurn-<YEAR>.zip` (Yap seed) regenerated~~ — **obsolete since Yap was removed
+      (2026-09-12).** The PlayaDB zips are the only seeds now. Kept as history: in 2026 the Yap
+      seed was a separate hand harvest that was missed on the Aug 22 and Aug 27 refreshes (see
+      below).
 - [ ] Seed timestamps are newer than the API bundle they were built from.
       *Why:* the zips are gitignored and easy to leave stale; a stale seed ships last week's data
       and only re-imports if `needsImport` notices the bundled JSON is newer.

@@ -8,26 +8,40 @@
 
 import Foundation
 import UIKit
+// Year rollover: the iBurn-Data products are year-named, so these three imports and the
+// three typealiases below are the only lines in the app that name a data year. Everything
+// else goes through `CurrentAPIData` / `CurrentMap` / `CurrentMediaFiles`, and the year
+// itself comes from `YearSettings.plist` (see Docs/RELEASE_CHECKLIST.md).
 import iBurn2026APIData
-import iBurn2026Map  
+import iBurn2026Map
 import iBurn2026MediaFiles
 
+typealias CurrentAPIData = iBurn2026APIData
+typealias CurrentMap = iBurn2026Map
+typealias CurrentMediaFiles = iBurn2026MediaFiles
+
 extension Bundle {
+    /// The years the bundled iBurn-Data products were built for. Each one has to equal
+    /// `YearSettings.playaYear`; `YearRolloverTests` fails a half-finished rollover.
+    static var brc_bundledDataYears: [Int] {
+        [CurrentAPIData.year, CurrentMap.year, CurrentMediaFiles.year]
+    }
+
     // MARK: - Data Bundle Access
     
     /// Return current year's API Data bundle
     static var brc_dataBundle: Bundle {
-        return iBurn2026APIData.bundle
+        return CurrentAPIData.bundle
     }
     
     /// Return current year's Map bundle  
     static var brc_mapBundle: Bundle {
-        return iBurn2026Map.bundle
+        return CurrentMap.bundle
     }
     
     /// Return current year's MediaFiles bundle
     static var brc_mediaBundle: Bundle {
-        return iBurn2026MediaFiles.bundle
+        return CurrentMediaFiles.bundle
     }
     
     
@@ -35,26 +49,26 @@ extension Bundle {
     
     /// Get map.mbtiles URL
     static var brc_mbtilesURL: URL? {
-        return iBurn2026Map.MapResource.mbtiles.url
+        return CurrentMap.MapResource.mbtiles.url
     }
     
     /// Get map style URL for current interface style
     static func brc_mapStyleURL(for userInterfaceStyle: UIUserInterfaceStyle) -> URL? {
         return userInterfaceStyle == .light ? 
-               iBurn2026Map.MapResource.lightStyle.url : 
-               iBurn2026Map.MapResource.darkStyle.url
+               CurrentMap.MapResource.lightStyle.url : 
+               CurrentMap.MapResource.darkStyle.url
     }
     
     /// Get glyphs directory URL
     static var brc_glyphsDirectoryURL: URL? {
-        return iBurn2026Map.MapResource.glyphsDirectory
+        return CurrentMap.MapResource.glyphsDirectory
     }
     
     // MARK: - Map Cache Management
     
     /// Get the map cache directory for the current year
     static var brc_mapCacheDirectory: URL {
-        let year = iBurn2026Map.year
+        let year = YearSettings.playaYear
         let appSupportURL = FileManager.default.urls(for: .applicationSupportDirectory, 
                                                      in: .userDomainMask).first!
         return appSupportURL
@@ -124,12 +138,12 @@ extension Bundle {
     
     /// Load media file data
     static func brc_loadMediaData(fileId: String) -> Data? {
-        return iBurn2026MediaFiles.loadImageData(fileId: fileId)
+        return CurrentMediaFiles.loadImageData(fileId: fileId)
     }
     
     /// Get media file URL
     static func brc_mediaFileURL(fileId: String, extension ext: String = "jpg") -> URL? {
-        return iBurn2026MediaFiles.url(forResource: fileId, withExtension: ext)
+        return CurrentMediaFiles.url(forResource: fileId, withExtension: ext)
     }
 }
 

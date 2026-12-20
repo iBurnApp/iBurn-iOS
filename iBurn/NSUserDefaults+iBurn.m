@@ -7,16 +7,26 @@
 //
 
 #import "NSUserDefaults+iBurn.h"
+#import "iBurn-Swift.h"
 
 static NSString *const kBRCSelectedEventsTypesKey    = @"kBRCSelectedEventsTypesKey";
 static NSString *const kBRCShowExpiredEventsKey      = @"kBRCShowExpiredEventsKey";
 static NSString *const kBRCRecentLocationKey         = @"kBRCRecentLocationKey";
-static NSString *const kBRCEntered2026EmbargoPasscodeKey = @"kBRCEntered2026EmbargoPasscodeKey";
-static NSString *const kBRCEntered2026BurningManRegionKey = @"kBRCEntered2026BurningManRegionKey";
 static NSString *const kBRCHasViewedOnboardingKey = @"kBRCHasViewedOnboardingKey";
 static NSString *const kBRCShowAllDayEventsKey = @"kBRCShowAllDayEventsKey";
 
 NSString *const kBRCSortEventsByStartTimeKey = @"kBRCSortEventsByStartTimeKey";
+
+/// The embargo latches are year-stamped (`kBRCEntered<YEAR>EmbargoPasscodeKey`) so a new
+/// year's build re-arms the embargo: last year's passcode or playa visit doesn't carry over.
+/// The year comes from `YearSettings.plist`, so the keys roll over with it.
+static NSString *BRCEnteredEmbargoPasscodeKey(void) {
+    return [NSString stringWithFormat:@"kBRCEntered%@EmbargoPasscodeKey", YearSettings.playaYear];
+}
+
+static NSString *BRCEnteredBurningManRegionKey(void) {
+    return [NSString stringWithFormat:@"kBRCEntered%@BurningManRegionKey", YearSettings.playaYear];
+}
 
 
 @implementation NSUserDefaults (iBurn)
@@ -72,23 +82,23 @@ NSString *const kBRCSortEventsByStartTimeKey = @"kBRCSortEventsByStartTimeKey";
 
 - (BOOL)enteredEmbargoPasscode
 {
-    return [self boolForKey:kBRCEntered2026EmbargoPasscodeKey];
+    return [self boolForKey:BRCEnteredEmbargoPasscodeKey()];
 }
 
 - (void)setEnteredEmbargoPasscode:(BOOL)enteredEmbargoPasscode
 {
-    [self setBool:enteredEmbargoPasscode forKey:kBRCEntered2026EmbargoPasscodeKey];
+    [self setBool:enteredEmbargoPasscode forKey:BRCEnteredEmbargoPasscodeKey()];
     [self synchronize];
 }
 
 - (BOOL)enteredBurningManRegion
 {
-    return [self boolForKey:kBRCEntered2026BurningManRegionKey];
+    return [self boolForKey:BRCEnteredBurningManRegionKey()];
 }
 
 - (void)setEnteredBurningManRegion:(BOOL)enteredBurningManRegion
 {
-    [self setBool:enteredBurningManRegion forKey:kBRCEntered2026BurningManRegionKey];
+    [self setBool:enteredBurningManRegion forKey:BRCEnteredBurningManRegionKey()];
     [self synchronize];
 }
 
