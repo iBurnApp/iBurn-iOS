@@ -94,6 +94,12 @@ class DependencyContainer {
 
     // MARK: - Initialization
 
+    /// Points every "not expired" / "happening now" query in PlayaDB at the app's mockable
+    /// `Date.present`, so the Mock Date scheme moves the Events tab and map with it.
+    static func installPlayaDBClock() {
+        PlayaDBClock.now = { Date.present }
+    }
+
     /// Initialize the dependency container
     /// - Parameter preferenceService: The preference service to use (defaults to shared instance)
     /// - Parameter embargoUnlockScheduler: Watches for a tier's unlock instant arriving
@@ -113,9 +119,7 @@ class DependencyContainer {
             PlayaDBSeeder.restoreBundledSeedIfNeeded()
         }
 
-        // Every "not expired" / "happening now" query in the package follows the app's
-        // mockable clock, so the Mock Date scheme moves the Events tab and map with it.
-        PlayaDBClock.now = { Date.present }
+        Self.installPlayaDBClock()
 
         // Create PlayaDB once using factory method, or use injected instance
         self.playaDB = try playaDB ?? createPlayaDB()
