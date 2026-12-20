@@ -15,10 +15,29 @@ import PlayaDB
 @MainActor
 final class PlayaDBClockWiringTests: XCTestCase {
 
+    private static let mockKeys = ["BRCMockDateEnabled", "BRCMockDateValue"]
+    /// A developer's own mock date in the simulator, put back after each case.
+    private var savedMockDefaults: [String: Any] = [:]
+
+    override func setUp() async throws {
+        try await super.setUp()
+        savedMockDefaults = [:]
+        for key in Self.mockKeys {
+            if let value = UserDefaults.standard.object(forKey: key) {
+                savedMockDefaults[key] = value
+            }
+        }
+    }
+
     override func tearDown() async throws {
-        UserDefaults.standard.removeObject(forKey: "BRCMockDateEnabled")
-        UserDefaults.standard.removeObject(forKey: "BRCMockDateValue")
-        // Leave the clock the way the app installs it (Date.present with no mock is the wall clock).
+        for key in Self.mockKeys {
+            if let value = savedMockDefaults[key] {
+                UserDefaults.standard.set(value, forKey: key)
+            } else {
+                UserDefaults.standard.removeObject(forKey: key)
+            }
+        }
+        // Leave the clock the way the app installs it.
         DependencyContainer.installPlayaDBClock()
         try await super.tearDown()
     }

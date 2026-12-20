@@ -69,7 +69,7 @@ re-reported.
 
 * Submodules were unpopulated. They were populated from the main checkout's clones by
   pointing `submodule.Submodules/<name>.url` at
-  `/Users/chrisbal/Documents/Code/iBurn-iOS/Submodules/<name>` and running
+  `<main checkout>/Submodules/<name>` and running
   `git -c protocol.file.allow=always submodule update --init`. The first
   `swift test --package-path Packages/PlayaDB` failed only because
   `Submodules/iBurn-Data/Package.swift` was missing.
