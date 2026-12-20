@@ -1223,7 +1223,7 @@ the tell that the restore was used and no JSON import ran.
    is defeated in Settings ▸ Date & Time. `inRegion` means this watch has taken a GPS fix
    inside the Burning Man region (Man centre from `YearSettings.plist`, radius
    `5 * 8046.72` m — the phone's `BRCLocations.burningManRegion`); that fact is
-   latched into `UserDefaults` key `embargoRegionSeen` by
+   latched into `UserDefaults` key `embargoRegionSeen-<YEAR>` (e.g. `embargoRegionSeen-2026`) by
    `WatchEmbargo.noteLocationFix(_:)`, which every fix from `LocationService`
    passes through. Persisting *that* is safe — no clock change manufactures a
    past visit to BRC — and it keeps the unlock stable when GPS drops out
@@ -1240,7 +1240,7 @@ the tell that the restore was used and no JSON import ran.
    locked it reads "Camp and art locations unlock when the gates open."
    The watch has no passcode UI; the phone pushes its unlock over
    WatchConnectivity (`PeerSyncManager`, key `embargoUnlockedV1`, latch-only)
-   and the watch stores it under `UserDefaults` key `embargoUnlockedFromPhone`.
+   and the watch stores it under `UserDefaults` key `embargoUnlockedFromPhone-<YEAR>` (e.g. `embargoUnlockedFromPhone-2026`; the year comes from `YearSettings.plist`, so each season re-arms the embargo).
    Because the camp tier now turns on the calendar alone, `iBurnWatchApp` calls
    `WatchEmbargo.refreshUnlockState()` on every `.active` scene phase; it holds
    the last tier snapshot and posts `embargoDidUnlock` on a locked → unlocked
@@ -1254,8 +1254,8 @@ the tell that the restore was used and no JSON import ran.
    Driving it: `xcrun simctl location <WATCH_UDID> set 40.7864,-119.2065`
    satisfies the region half only. Before `CampLocationUnlock` the lists stay
    distance-free — that is the pass state, not a bug. To drive the unlocked
-   state without a paired phone, write `embargoUnlockedFromPhone` (or
-   `embargoRegionSeen`, if the real date has passed) into the watch app
+   state without a paired phone, write `embargoUnlockedFromPhone-<YEAR>` (or
+   `embargoRegionSeen-<YEAR>`, if the real date has passed) into the watch app
    container's `Library/Preferences/com.trailbehind.iBurn2010.watchkitapp.plist`
    and relaunch (clearing it back needs an `simctl erase` — cfprefsd caches the
    old value).
