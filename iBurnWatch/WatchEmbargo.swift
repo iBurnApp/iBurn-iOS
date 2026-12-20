@@ -43,12 +43,19 @@ import PlayaDB
 /// everything rather than guessing.
 enum WatchEmbargo {
 
+    /// The festival year from `YearSettings.plist`, stamped into both latch keys so
+    /// a new year's build re-arms the embargo, the same as the phone's
+    /// `kBRCEntered<YEAR>…` keys. Without it a watch unlocked by last year's phone,
+    /// or by last year's trip to the playa, would show this year's placement early.
+    /// A missing plist leaves `embargo` nil too, which already hides everything.
+    private static let year = PlayaYear.load(in: .main) ?? "unknown"
+
     /// `UserDefaults` key latched when the paired phone reports it is unlocked.
-    static let phoneUnlockedDefaultsKey = "embargoUnlockedFromPhone"
+    static let phoneUnlockedDefaultsKey = "embargoUnlockedFromPhone-\(year)"
 
     /// `UserDefaults` key latched the first time this watch takes a fix inside
     /// the Burning Man region.
-    static let regionSeenDefaultsKey = "embargoRegionSeen"
+    static let regionSeenDefaultsKey = "embargoRegionSeen-\(year)"
 
     private static let embargo: LocationEmbargo? = EmbargoSchedule.load(in: .main)
         .map(LocationEmbargo.init(schedule:))

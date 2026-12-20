@@ -8,6 +8,7 @@
 
 #import "NSDate+iBurn.h"
 #import "NSDateFormatter+iBurn.h"
+#import "iBurn-Swift.h"
 
 @implementation NSDate (iBurn)
 
@@ -25,10 +26,10 @@ static NSDate *_customOverrideDate = nil;
         return savedDate;
     }
     
-    // Fall back to default test date
-    NSDateFormatter *df = [NSDateFormatter brc_playaEventsAPIDateFormatter];
-    NSString *testDateString = @"2026-09-04T11:00:00-07:00";
-    NSDate *date = [df dateFromString:testDateString];
+    // Fall back to default test date: 11 am on the festival's Friday (day 6, five days
+    // after EventStart's midnight-PDT gate opening), derived so it rolls over with
+    // YearSettings.plist. For 2026 that is 2026-09-04T11:00:00-07:00.
+    NSDate *date = [YearSettings.eventStart dateByAddingTimeInterval:(5 * 24 + 11) * 60 * 60];
     NSParameterAssert(date);
     return date;
 }

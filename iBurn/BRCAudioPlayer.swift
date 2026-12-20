@@ -271,7 +271,7 @@ public final class BRCAudioPlayer: NSObject {
             var nowPlayingInfo = MPNowPlayingInfoCenter.default().nowPlayingInfo ?? [String : Any]()
             nowPlayingInfo[MPMediaItemPropertyTitle] = nowPlaying.title
             nowPlayingInfo[MPMediaItemPropertyArtist] = nowPlaying.artist ?? ""
-            nowPlayingInfo[MPMediaItemPropertyAlbumTitle] = "Burning Man 2023 Audio Tour"
+            nowPlayingInfo[MPMediaItemPropertyAlbumTitle] = "Burning Man \(YearSettings.playaYear) Audio Tour"
             // we could do better with these calculations
             nowPlayingInfo[MPMediaItemPropertyAlbumTrackCount] = queuedObjects.count
             nowPlayingInfo[MPMediaItemPropertyAlbumTrackNumber] = 1

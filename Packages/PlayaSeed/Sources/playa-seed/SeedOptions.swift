@@ -1,4 +1,5 @@
 import Foundation
+import PlayaDB
 
 /// Parsed command-line options for `playa-seed`.
 struct SeedOptions {
@@ -23,7 +24,8 @@ struct SeedOptions {
     doesn't have to import JSON or compute colours on device.
 
     OPTIONS:
-      --year <year>        Data year to build (default: 2026)
+      --year <year>        Data year to build (default: PlayaYear from
+                           <repo-root>/iBurn/YearSettings.plist)
       --repo-root <path>   iBurn-iOS checkout (default: inferred from the executable,
                            falling back to the current directory)
       --data-root <path>   Overrides Submodules/iBurn-Data/data/<year>
@@ -42,7 +44,7 @@ struct SeedOptions {
 
     /// Parses `arguments` (without the executable name).
     static func parse(_ arguments: [String]) throws -> SeedOptions? {
-        var year = 2026
+        var yearFlag: Int?
         var repositoryRoot: URL?
         var dataRoot: URL?
         var outputs: [URL] = []
@@ -64,11 +66,7 @@ struct SeedOptions {
             case "--help", "-h":
                 return nil
             case "--year":
-                let value = try nextValue(for: argument)
-                guard let parsed = Int(value), parsed > 2000, parsed < 3000 else {
-                    throw ParseError(message: "Invalid year: \(value)")
-                }
-                year = parsed
+                yearFlag = try validatedYear(try nextValue(for: argument))
             case "--repo-root":
                 repositoryRoot = URL(fileURLWithPath: try nextValue(for: argument)).standardizedFileURL
             case "--data-root":
@@ -86,6 +84,17 @@ struct SeedOptions {
         }
 
         let root = repositoryRoot ?? inferRepositoryRoot()
+        let year: Int
+        if let yearFlag {
+            year = yearFlag
+        } else if let plistYear = PlayaYear.load(contentsOf: yearSettingsURL(repositoryRoot: root)) {
+            // Same range check as --year, so a typo in the plist can't build PlayaDB-27.zip.
+            year = try validatedYear(plistYear)
+        } else {
+            throw ParseError(message: """
+                No --year given and no readable PlayaYear in \(yearSettingsURL(repositoryRoot: root).path)
+                """)
+        }
         return SeedOptions(
             year: year,
             repositoryRoot: root,
@@ -100,6 +109,27 @@ struct SeedOptions {
             fetchMedia: fetchMedia,
             skipColors: skipColors
         )
+    }
+
+    /// Parses a festival year, rejecting anything outside 2001–2999. Used for both
+    /// `--year` and the `YearSettings.plist` default.
+    static func validatedYear(_ value: String) throws -> Int {
+        guard let parsed = Int(value), parsed > 2000, parsed < 3000 else {
+            throw ParseError(message: "Invalid year: \(value)")
+        }
+        return parsed
+    }
+
+    /// `iBurn/YearSettings.plist`, the app's single source for the festival year.
+    static func yearSettingsURL(repositoryRoot: URL) -> URL {
+        repositoryRoot.appendingPathComponent("iBurn/YearSettings.plist")
+    }
+
+    /// The default `--year`: whatever year the app is configured for, so a rollover
+    /// only has to bump `YearSettings.plist`.
+    static func yearSettingsYear(repositoryRoot: URL) -> Int? {
+        PlayaYear.load(contentsOf: yearSettingsURL(repositoryRoot: repositoryRoot))
+            .flatMap { try? validatedYear($0) }
     }
 
     /// Walks up from the executable (…/Packages/PlayaSeed/.build/…) looking for the
